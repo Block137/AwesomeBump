@@ -952,6 +952,10 @@ vec4 ffilter(){
 	
         vec4 color = 2*(texture( layerA, v2QuadCoords.xy) - 0.5);
 
+        // Two-channel normal maps (e.g. BC5) have no blue: rebuild Z from X and Y
+        // instead of letting the normalisation below flatten the slopes.
+        if (color.z < -0.96) color.z = sqrt(max(0.0, 1.0 - dot(color.xy, color.xy)));
+
         color.xy *= gui_normals_step;//(1+2*gui_normals_step);
 
         color.xyz = normalize(color.xyz);
@@ -1014,6 +1018,14 @@ vec4 ffilter(){
 
 
 
+// True surface slope (dh/dx, dh/dy) of the normal stored in layerB.
+// Dividing by Z is what turns a normal into a slope; Z is clamped so that
+// near-vertical normals (about 87 degrees) cannot blow up.
+vec2 slopeAt(vec2 uv){
+    vec3 n = 2.0*texture(layerB, uv).xyz - 1.0;
+    return n.xy / max(abs(n.z), 0.05);
+}
+
 #ifndef mode_normal_to_height_330
 #ifndef USE_OPENGL_330
 subroutine(filterModeType)
@@ -1033,11 +1045,11 @@ vec4 ffilter(){
         float hyp  = texture(layerA,tex_coord + off.zy).x;
         float hym  = texture(layerA,tex_coord + off.zx).x;
 
-        float nxp  = 2*(texture(layerB,tex_coord + off.yz ).x-0.5);
-        float nxm  = 2*(texture(layerB,tex_coord + off.xz ).x-0.5);
+        float nxp  = slopeAt(tex_coord + off.yz).x;
+        float nxm  = slopeAt(tex_coord + off.xz).x;
 
-        float nyp  = 2*(texture(layerB,tex_coord + off.zy ).y-0.5);
-        float nym  = 2*(texture(layerB,tex_coord + off.zx ).y-0.5);
+        float nyp  = slopeAt(tex_coord + off.zy).y;
+        float nym  = slopeAt(tex_coord + off.zx).y;
 
         float h = (nxp-nxm+nyp-nym)/8.0*scale + (hxp + hxm + hyp + hym)/4.0;
 

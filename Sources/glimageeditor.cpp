@@ -2011,7 +2011,18 @@ void GLImage::applyNormalToHeight(FBOImageProporties* image,QGLFramebufferObject
 
 
 
-    applyGrayScaleFilter(normalFBO,heightFBO);
+    // Start the relaxation from a flat mid-gray height instead of a grayscale
+    // copy of the normal map. The grayscale is a shading of the slopes, not a
+    // height, and part of it (mostly from the blue channel) survives as a soft
+    // tint when only a few iterations are used. A flat start leaves nothing behind.
+    {
+        GLfloat prevClear[4];
+        GLCHK( glGetFloatv(GL_COLOR_CLEAR_VALUE, prevClear) );
+        GLCHK( heightFBO->bind() );
+        GLCHK( glClearColor(0.5f, 0.5f, 0.5f, 1.0f) );
+        GLCHK( glClear(GL_COLOR_BUFFER_BIT) );
+        GLCHK( glClearColor(prevClear[0], prevClear[1], prevClear[2], prevClear[3]) );
+    }
 
 #ifdef USE_OPENGL_330
     program = filter_programs["mode_normal_to_height"];
