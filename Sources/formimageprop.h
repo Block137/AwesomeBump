@@ -9,6 +9,9 @@
 #include <QMessageBox>
 #include <QImageReader>
 #include <QStandardPaths>
+#include <QSpinBox>
+#include <QSlider>
+#include <QLabel>
 
 
 #include "formimagebase.h"
@@ -87,6 +90,12 @@ signals:
 private:
 
     void pasteImageFromClipboard(QImage& _image);
+
+    // Normal-to-height iteration counts: a spin box next to each slider
+    // holds the real value, so counts beyond the slider's range can be typed.
+    QSpinBox* setupIterationSpinBox(QSlider* slider, QLabel* valueLabel);
+    QSpinBox *spinBoxItersHuge, *spinBoxItersVeryLarge, *spinBoxItersLarge,
+             *spinBoxItersMedium, *spinBoxItersSmall, *spinBoxItersVerySmall;
 
 
     Ui::FormImageProp *ui;

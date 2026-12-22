@@ -72,6 +72,14 @@ FormImageProp::FormImageProp(QMainWindow *parent, QGLWidget* qlW_ptr) :
     connect(ui->horizontalSliderNormalToHeightItersSmall    ,SIGNAL(sliderReleased()),this,SLOT(updateSlidersOnRelease()));
     connect(ui->horizontalSliderNormalToHeightItersVerySmall,SIGNAL(sliderReleased()),this,SLOT(updateSlidersOnRelease()));
 
+    // Replace each iteration count label with a spin box that accepts any count.
+    spinBoxItersHuge      = setupIterationSpinBox(ui->horizontalSliderNormalToHeightItersHuge     , ui->label_48);
+    spinBoxItersVeryLarge = setupIterationSpinBox(ui->horizontalSliderNormalToHeightItersVeryLarge, ui->label_19);
+    spinBoxItersLarge     = setupIterationSpinBox(ui->horizontalSliderNormalToHeightItersLarge    , ui->label_39);
+    spinBoxItersMedium    = setupIterationSpinBox(ui->horizontalSliderNormalToHeightItersMedium   , ui->label_44);
+    spinBoxItersSmall     = setupIterationSpinBox(ui->horizontalSliderNormalToHeightItersSmall    , ui->label_45);
+    spinBoxItersVerySmall = setupIterationSpinBox(ui->horizontalSliderNormalToHeightItersVerySmall, ui->label_46);
+
     connect(ui->pushButtonConvertToHeight,SIGNAL(released()),this,SLOT(applyNormalToHeightConversion()));
     connect(ui->pushButtonConvertOcclusionFromHN,SIGNAL(released()),this,SLOT(applyHeightNormalToOcclusionConversion()));
 
@@ -424,13 +432,54 @@ void FormImageProp::updateGuiSpinBoxesAndLabes(int){
     imageProp.conversionHNDepth         = ui->doubleSpinBoxConversionHNDepth->value();
 
     imageProp.properties->NormalHeightConv.NoiseLevel= ui->horizontalSliderNormalToHeightNoiseLevel     ->value();
-    imageProp.properties->NormalHeightConv.Huge      = ui->horizontalSliderNormalToHeightItersHuge      ->value();
-    imageProp.properties->NormalHeightConv.VeryLarge = ui->horizontalSliderNormalToHeightItersVeryLarge ->value();
-    imageProp.properties->NormalHeightConv.Large     = ui->horizontalSliderNormalToHeightItersLarge     ->value();
-    imageProp.properties->NormalHeightConv.Medium    = ui->horizontalSliderNormalToHeightItersMedium    ->value();
-    imageProp.properties->NormalHeightConv.Small     = ui->horizontalSliderNormalToHeightItersSmall     ->value();
-    imageProp.properties->NormalHeightConv.VerySmall = ui->horizontalSliderNormalToHeightItersVerySmall ->value();
+    imageProp.properties->NormalHeightConv.Huge      = spinBoxItersHuge      ->value();
+    imageProp.properties->NormalHeightConv.VeryLarge = spinBoxItersVeryLarge ->value();
+    imageProp.properties->NormalHeightConv.Large     = spinBoxItersLarge     ->value();
+    imageProp.properties->NormalHeightConv.Medium    = spinBoxItersMedium    ->value();
+    imageProp.properties->NormalHeightConv.Small     = spinBoxItersSmall     ->value();
+    imageProp.properties->NormalHeightConv.VerySmall = spinBoxItersVerySmall ->value();
 
+}
+
+QSpinBox* FormImageProp::setupIterationSpinBox(QSlider* slider, QLabel* valueLabel){
+    QSpinBox* spin = new QSpinBox(this);
+    spin->setRange(0, 1000000);
+    spin->setValue(slider->value());
+    // Only report a new value on Enter, focus loss or the arrow buttons,
+    // not on every keystroke, so a recompute isn't started per digit.
+    spin->setKeyboardTracking(false);
+    spin->setToolTip(slider->toolTip() +
+                     " The slider covers 0-" + QString::number(slider->maximum()) +
+                     "; type any larger number here.");
+
+    // Put the spin box where the value label was.
+    QLayout* layout = valueLabel->parentWidget() ? valueLabel->parentWidget()->layout() : 0;
+    if(layout && layout->replaceWidget(valueLabel, spin)){
+        valueLabel->hide();
+    }else{
+        qDebug() << "FormImageProp: could not place iteration spin box for" << slider->objectName();
+    }
+
+    // Slider -> spin box. A slider pinned at its maximum must not overwrite a
+    // larger value typed into the spin box. Signals are blocked so dragging
+    // doesn't start a recompute; sliderReleased() does that, as before.
+    connect(slider, &QSlider::valueChanged, spin, [slider, spin](int v){
+        if(v == slider->maximum() && spin->value() > v) return;
+        QSignalBlocker blocker(spin);
+        spin->setValue(v);
+    });
+
+    // Spin box -> slider (clamped to its range), then recompute.
+    connect(spin, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged), this,
+            [this, slider](int v){
+        {
+            QSignalBlocker blocker(slider);
+            slider->setValue(qMin(v, slider->maximum()));
+        }
+        updateSlidersOnRelease();
+    });
+
+    return spin;
 }
 
 void FormImageProp::updateSlidersOnRelease(){
@@ -509,12 +558,14 @@ void FormImageProp::reloadSettings(){
     if(imageProp.imageType == HEIGHT_TEXTURE){
 
         ui->horizontalSliderNormalToHeightNoiseLevel    ->setValue(imageProp.properties->NormalHeightConv.NoiseLevel);
-        ui->horizontalSliderNormalToHeightItersHuge     ->setValue(imageProp.properties->NormalHeightConv.Huge);
-        ui->horizontalSliderNormalToHeightItersVeryLarge->setValue(imageProp.properties->NormalHeightConv.VeryLarge);
-        ui->horizontalSliderNormalToHeightItersLarge    ->setValue(imageProp.properties->NormalHeightConv.Large);
-        ui->horizontalSliderNormalToHeightItersMedium   ->setValue(imageProp.properties->NormalHeightConv.Medium);
-        ui->horizontalSliderNormalToHeightItersVerySmall->setValue(imageProp.properties->NormalHeightConv.Small);
-        ui->horizontalSliderNormalToHeightItersSmall    ->setValue(imageProp.properties->NormalHeightConv.VerySmall);
+        // The spin boxes hold the real counts and move their sliders.
+        // (Small and VerySmall used to be swapped here.)
+        spinBoxItersHuge     ->setValue(imageProp.properties->NormalHeightConv.Huge);
+        spinBoxItersVeryLarge->setValue(imageProp.properties->NormalHeightConv.VeryLarge);
+        spinBoxItersLarge    ->setValue(imageProp.properties->NormalHeightConv.Large);
+        spinBoxItersMedium   ->setValue(imageProp.properties->NormalHeightConv.Medium);
+        spinBoxItersSmall    ->setValue(imageProp.properties->NormalHeightConv.Small);
+        spinBoxItersVerySmall->setValue(imageProp.properties->NormalHeightConv.VerySmall);
     }
     // input image case study
     switch(imageProp.imageType){
