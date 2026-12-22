@@ -1037,19 +1037,24 @@ vec4 ffilter(){
 
 	float scale   = hn_min_max_scale.z;
 
-	vec3 off  = scale*vec3(vec2(-1,1)*dxy,0);
+	// One-pixel steps per axis. The shared dxy uses the longer side for both
+	// axes, which on non-square textures steps only half a pixel along the
+	// shorter side and distorts the result.
+	vec2 texel = 1.0/vec2(textureSize(layerA,0));
+	vec2 offX  = vec2(scale*texel.x, 0.0);
+	vec2 offY  = vec2(0.0, scale*texel.y);
 	vec2 tex_coord = v2QuadCoords.st;
 
-        float hxp  = texture(layerA,tex_coord + off.yz).x;
-        float hxm  = texture(layerA,tex_coord + off.xz).x;
-        float hyp  = texture(layerA,tex_coord + off.zy).x;
-        float hym  = texture(layerA,tex_coord + off.zx).x;
+        float hxp  = texture(layerA,tex_coord + offX).x;
+        float hxm  = texture(layerA,tex_coord - offX).x;
+        float hyp  = texture(layerA,tex_coord + offY).x;
+        float hym  = texture(layerA,tex_coord - offY).x;
 
-        float nxp  = slopeAt(tex_coord + off.yz).x;
-        float nxm  = slopeAt(tex_coord + off.xz).x;
+        float nxp  = slopeAt(tex_coord + offX).x;
+        float nxm  = slopeAt(tex_coord - offX).x;
 
-        float nyp  = slopeAt(tex_coord + off.zy).y;
-        float nym  = slopeAt(tex_coord + off.zx).y;
+        float nyp  = slopeAt(tex_coord + offY).y;
+        float nym  = slopeAt(tex_coord - offY).y;
 
         float h = (nxp-nxm+nyp-nym)/8.0*scale + (hxp + hxm + hyp + hym)/4.0;
 

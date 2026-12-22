@@ -26,6 +26,9 @@ QString  PostfixNames::roughnessName  = "_r";
 QString  PostfixNames::metallicName   = "_m";
 
 QString  PostfixNames::outputFormat  = ".png";
+int      PostfixNames::outputBitDepth = 8;
+int      PostfixNames::outputWidth    = 0;
+int      PostfixNames::outputHeight   = 0;
 
 bool FBOImages::bUseLinearInterpolation = true;
 

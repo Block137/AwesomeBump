@@ -282,6 +282,43 @@ void MainWindow::initializeApp()
     connect(ui->pushButtonSaveCurrentSettings ,SIGNAL(released()),this,SLOT(saveSettings()));
     connect(ui->comboBoxImageOutputFormat     ,SIGNAL(activated(int)),this,SLOT(setOutputFormat(int)));
 
+    // Export bit depth and size, added under the output name/format row.
+    {
+        QComboBox* comboBits = new QComboBox(this);
+        comboBits->addItem("8-bit");
+        comboBits->addItem("16-bit (PNG)");
+        comboBits->setToolTip("Bits per channel of saved images. 16-bit applies to PNG only; "
+                              "height maps are saved as single-channel 16-bit grayscale.");
+
+        QSpinBox* spinW = new QSpinBox(this);
+        QSpinBox* spinH = new QSpinBox(this);
+        for(QSpinBox* s : {spinW, spinH}){
+            s->setRange(0, 32768);
+            s->setSpecialValueText("input");   // 0 = same size as the texture
+            s->setToolTip("Saved image size in pixels. 'input' keeps the texture's own size. "
+                          "Enlarging uses bilinear filtering that wraps at the edges.");
+        }
+
+        QWidget* sizeRow = new QWidget(this);
+        QHBoxLayout* sizeLayout = new QHBoxLayout(sizeRow);
+        sizeLayout->setContentsMargins(0,0,0,0);
+        sizeLayout->addWidget(spinW);
+        sizeLayout->addWidget(new QLabel("x", sizeRow));
+        sizeLayout->addWidget(spinH);
+
+        ui->gridLayout_6->addWidget(new QLabel("Bit depth", this), 1, 0);
+        ui->gridLayout_6->addWidget(comboBits, 1, 1, 1, 2);
+        ui->gridLayout_6->addWidget(new QLabel("Size", this), 2, 0);
+        ui->gridLayout_6->addWidget(sizeRow, 2, 1, 1, 2);
+
+        connect(comboBits, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
+                [](int i){ PostfixNames::outputBitDepth = (i == 1) ? 16 : 8; });
+        connect(spinW, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged),
+                [](int v){ PostfixNames::outputWidth = v; });
+        connect(spinH, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged),
+                [](int v){ PostfixNames::outputHeight = v; });
+    }
+
     // Other staff
 
     ui->progressBar->setValue(0);

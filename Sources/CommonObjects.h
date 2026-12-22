@@ -172,6 +172,9 @@ public:
     static    QString   roughnessName;
     static    QString   metallicName;
     static    QString   outputFormat;
+    static    int       outputBitDepth; // 8 or 16 (16 is used for PNG only)
+    static    int       outputWidth;    // export size in pixels, 0 = same as the texture
+    static    int       outputHeight;
 
     static QString getPostfix(TextureTypes tType){
         switch(tType){
@@ -510,6 +513,22 @@ public:
     QImage getImage(){
         glWidget_ptr->makeCurrent();
         return fbo->toImage();
+    }
+
+    /**
+     * @brief getImage16 read the FBO texture with 16 bits per channel
+     * (fbo->toImage() always reads 8 bits per channel)
+     * @return QImage in Format_RGBX64
+     */
+    QImage getImage16(){
+        glWidget_ptr->makeCurrent();
+        QImage image(fbo->width(), fbo->height(), QImage::Format_RGBA64);
+        GLCHK( glBindTexture(GL_TEXTURE_2D, fbo->texture()) );
+        GLCHK( glPixelStorei(GL_PACK_ALIGNMENT, 4) );
+        GLCHK( glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_SHORT, image.bits()) );
+        GLCHK( glBindTexture(GL_TEXTURE_2D, 0) );
+        // OpenGL rows start at the bottom; drop the (always opaque) alpha
+        return image.mirrored().convertToFormat(QImage::Format_RGBX64);
     }
 
     ~FBOImageProporties(){
