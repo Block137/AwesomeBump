@@ -1,0 +1,113 @@
+# Builds AwesomeBump for 64-bit Windows and uploads ready-to-run zips.
+# Put this file in .github/workflows/ in your fork and push.
+#
+# AwesomeBump's settings code is generated from Sources/properties/*.pef by
+# QtnProperty's QtnPEG tool. Its flex/bison sources don't compile with current
+# MSVC, so QtnPEG is built and run on Linux instead, and the generated files
+# are handed to the Windows build. They are plain C++ and the same on every
+# platform.
+name: Build Windows
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  generate-properties:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out code (with QtnProperty submodule)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Qt 5, flex and bison
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qtbase5-dev qt5-qmake qtchooser flex bison
+
+      - name: Build QtnPEG
+        working-directory: Sources/utils/QtnProperty/PEG
+        run: |
+          qmake PEG.pro CONFIG+=release
+          make -j2
+
+      - name: Generate property code from .pef files
+        working-directory: Sources/properties
+        run: |
+          for f in *.pef; do ../utils/QtnProperty/bin-linux/QtnPEG "$f"; done
+          ls -l *.peg.cpp *.peg.h
+
+      - name: Upload generated files
+        uses: actions/upload-artifact@v4
+        with:
+          name: peg-generated
+          path: |
+            Sources/properties/*.peg.cpp
+            Sources/properties/*.peg.h
+
+  build:
+    needs: generate-properties
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: gl4        # OpenGL 4.0, with tessellation
+            qmake_extra: ""
+          - variant: gl330      # OpenGL 3.3, for older GPUs (no tessellation)
+            qmake_extra: "CONFIG+=gl330"
+
+    steps:
+      - name: Check out code (with QtnProperty submodule)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Get generated property code
+        uses: actions/download-artifact@v4
+        with:
+          name: peg-generated
+          path: Sources/properties
+
+      - name: Install Qt 5.15.2 (MSVC 2019, 64-bit)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "5.15.2"
+          host: windows
+          target: desktop
+          arch: win64_msvc2019_64
+          modules: qtscript
+          cache: true
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build AwesomeBump
+        shell: cmd
+        env:
+          CL: /MP
+        run: |
+          rem PEG_TOOL is a no-op: the generated files are already in place
+          qmake AwesomeBump.pro CONFIG-=debug_and_release CONFIG+=release "PEG_TOOL=cmd /c rem" ${{ matrix.qmake_extra }} || exit /b 1
+          nmake || exit /b 1
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path workdir -Recurse -Filter AwesomeBump.exe | Select-Object -First 1
+          if (-not $exe) { throw "AwesomeBump.exe not found" }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $exe.FullName dist/
+          Copy-Item -Recurse Bin/Configs dist/
+          Copy-Item -Recurse Bin/Core dist/
+          windeployqt --release --no-translations dist/AwesomeBump.exe
+          if ($LASTEXITCODE -ne 0) { throw "windeployqt failed" }
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: AwesomeBump-win64-${{ matrix.variant }}
+          path: dist/
