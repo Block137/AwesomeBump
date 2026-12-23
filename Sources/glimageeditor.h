@@ -117,6 +117,7 @@ signals:
     void rendered();
     void readyGL();
     void colorPicked(QVector4D color);
+    void pixelInfo(QString text); // value of the displayed image under the mouse ("" = none)
 //! [2]
 protected:
     void mousePressEvent(QMouseEvent *event);
@@ -124,6 +125,8 @@ protected:
     void relativeMouseMoveEvent(int dx, int dy, bool *wrapMouse, Qt::MouseButtons buttons);
     void wheelEvent(QWheelEvent *event);
     void updateMousePosition();
+    void reportPixelUnderCursor();
+    void leaveEvent(QEvent* event);
     void showEvent(QShowEvent* event);
 
     void initializeGL();

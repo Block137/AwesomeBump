@@ -3086,8 +3086,40 @@ void GLImage::relativeMouseMoveEvent(int dx, int dy, bool* wrapMouse, Qt::MouseB
     if(bToggleColorPicking){
         setCursor(Qt::UpArrowCursor);
     }
+    reportPixelUnderCursor();
 
     updateGL();
+}
+
+// Status bar readout: pixel position and value of the shown image
+// (after all processing, as it would be saved) under the mouse.
+void GLImage::reportPixelUnderCursor(){
+    if(!activeImage || !activeImage->fbo){ emit pixelInfo(""); return; }
+    QGLFramebufferObject* fbo = activeImage->fbo;
+    const int w = fbo->width(), h = fbo->height();
+    // the image spans -0.5..0.5 in the view's physical coordinates
+    int px = int(std::floor((cursorPhysicalXPosition + 0.5) * w));
+    int py = int(std::floor((cursorPhysicalYPosition + 0.5) * h));
+    if(px < 0 || py < 0 || px >= w || py >= h){ emit pixelInfo(""); return; }
+
+    makeCurrent();
+    GLfloat c[4] = {0, 0, 0, 0};
+    GLCHK( fbo->bind() );
+    GLCHK( glReadPixels(px, py, 1, 1, GL_RGBA, GL_FLOAT, c) );
+    GLCHK( fbo->bindDefault() );
+
+    // image coordinates as in saved files: origin at the top-left
+    QString text = QString("x %1  y %2:  ").arg(px).arg(h - 1 - py);
+    if(c[0] == c[1] && c[1] == c[2])
+        text += QString::number(c[0], 'f', 4);
+    else
+        text += QString("R %1  G %2  B %3").arg(c[0], 0, 'f', 4).arg(c[1], 0, 'f', 4).arg(c[2], 0, 'f', 4);
+    emit pixelInfo(text);
+}
+
+void GLImage::leaveEvent(QEvent* event){
+    emit pixelInfo("");
+    GLWidgetBase::leaveEvent(event);
 }
 void GLImage::mousePressEvent(QMouseEvent *event)
 {

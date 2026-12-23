@@ -133,6 +133,11 @@ void MainWindow::initializeApp()
     //                      GUI setup
     // ------------------------------------------------------
     ui->statusbar->addWidget(statusLabel);
+    // value of the 2D view's pixel under the mouse
+    QLabel* pixelLabel = new QLabel(this);
+    pixelLabel->setMinimumWidth(260);
+    ui->statusbar->addPermanentWidget(pixelLabel);
+    connect(glImage, &GLImage::pixelInfo, pixelLabel, &QLabel::setText);
 
 
 
