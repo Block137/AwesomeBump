@@ -230,6 +230,32 @@ property_set ColorLevelsProperty{
             stepValue=0.01f;
             value=0.0f;
     }
+    Bool ShowClipped {
+           description = "Preview only: pixels at exactly 1.0 are shown in blue, pixels at exactly 0.0 in red. Saved images are not affected.";
+           displayName = "Show clipped";
+           value=false;
+    }
+    Bool AutoLevel {
+           description = "Keeps Min. value, Max. value and Offset set so that at most 'Auto: top %' of the pixels are at 1.0, at most 'Auto: bottom %' at 0.0, and the average is 0.5 (when the limits allow). Turns on Levels and works with Details at 0. Untick to keep the values and edit them by hand.";
+           displayName = "Auto levels";
+           value=false;
+    }
+    Float AutoTopPercent {
+            description = "Auto levels: largest share of pixels allowed at 1.0, in percent.";
+            displayName = "Auto: top %";
+            minValue=0.0f;
+            maxValue=50.0f;
+            stepValue=0.1f;
+            value=0.5f;
+    }
+    Float AutoBottomPercent {
+            description = "Auto levels: largest share of pixels allowed at 0.0, in percent.";
+            displayName = "Auto: bottom %";
+            minValue=0.0f;
+            maxValue=50.0f;
+            stepValue=0.1f;
+            value=0.5f;
+    }
 
 }
 
@@ -255,6 +281,14 @@ property_set NormalHeightConvProperty{
     }
     Int VerySmall{
         value = 10;
+    }
+    Float MaxSlope{
+        minValue = 0.1f;
+        maxValue = 1000.0f;
+        value = 3.0f;
+    }
+    Bool LegacySlopes{
+        value = false;
     }
 }
 

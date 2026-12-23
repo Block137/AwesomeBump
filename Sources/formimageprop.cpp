@@ -80,6 +80,34 @@ FormImageProp::FormImageProp(QMainWindow *parent, QGLWidget* qlW_ptr) :
     spinBoxItersSmall     = setupIterationSpinBox(ui->horizontalSliderNormalToHeightItersSmall    , ui->label_45);
     spinBoxItersVerySmall = setupIterationSpinBox(ui->horizontalSliderNormalToHeightItersVerySmall, ui->label_46);
 
+    // Max slope: caps the slope taken from each normal (height change per pixel).
+    spinBoxMaxSlope = new QDoubleSpinBox(this);
+    spinBoxMaxSlope->setRange(0.1, 1000.0);
+    spinBoxMaxSlope->setDecimals(2);
+    spinBoxMaxSlope->setSingleStep(0.25);
+    spinBoxMaxSlope->setValue(3.0);
+    spinBoxMaxSlope->setKeyboardTracking(false);
+    spinBoxMaxSlope->setToolTip("Largest slope taken from a normal, as height change per pixel "
+                                "(1 = 45 degrees, 3 = about 72, 6 = about 80). Lower it if a few "
+                                "steep pixels, e.g. in UV padding, blow up the result. "
+                                "Applied when the height is recalculated.");
+    ui->gridLayout->addWidget(new QLabel("Max slope", this), 1, 0);
+    ui->gridLayout->addWidget(spinBoxMaxSlope, 1, 1, 1, 2);
+    connect(spinBoxMaxSlope, static_cast<void (QDoubleSpinBox::*)(double)>(&QDoubleSpinBox::valueChanged),
+            this, [this](double){ updateSlidersOnRelease(); });
+
+    // Legacy slopes: AwesomeBump 5.1's conversion (raw normal X/Y, no Max slope).
+    checkBoxLegacySlopes = new QCheckBox("Legacy slopes (5.1)", this);
+    checkBoxLegacySlopes->setToolTip("Convert like AwesomeBump 5.1: use the normal's X and Y "
+                                     "directly instead of the true slope. Steep surfaces come out "
+                                     "flatter and Max slope is ignored. Useful for comparing. "
+                                     "Applied when the height is recalculated.");
+    ui->gridLayout->addWidget(checkBoxLegacySlopes, 2, 0, 1, 3);
+    connect(checkBoxLegacySlopes, &QCheckBox::toggled, this, [this](bool on){
+        spinBoxMaxSlope->setEnabled(!on);
+        updateSlidersOnRelease();
+    });
+
     connect(ui->pushButtonConvertToHeight,SIGNAL(released()),this,SLOT(applyNormalToHeightConversion()));
     connect(ui->pushButtonConvertOcclusionFromHN,SIGNAL(released()),this,SLOT(applyHeightNormalToOcclusionConversion()));
 
@@ -438,6 +466,8 @@ void FormImageProp::updateGuiSpinBoxesAndLabes(int){
     imageProp.properties->NormalHeightConv.Medium    = spinBoxItersMedium    ->value();
     imageProp.properties->NormalHeightConv.Small     = spinBoxItersSmall     ->value();
     imageProp.properties->NormalHeightConv.VerySmall = spinBoxItersVerySmall ->value();
+    imageProp.properties->NormalHeightConv.MaxSlope  = spinBoxMaxSlope       ->value();
+    imageProp.properties->NormalHeightConv.LegacySlopes = checkBoxLegacySlopes->isChecked();
 
 }
 
@@ -566,6 +596,8 @@ void FormImageProp::reloadSettings(){
         spinBoxItersMedium   ->setValue(imageProp.properties->NormalHeightConv.Medium);
         spinBoxItersSmall    ->setValue(imageProp.properties->NormalHeightConv.Small);
         spinBoxItersVerySmall->setValue(imageProp.properties->NormalHeightConv.VerySmall);
+        spinBoxMaxSlope      ->setValue(imageProp.properties->NormalHeightConv.MaxSlope);
+        checkBoxLegacySlopes ->setChecked(imageProp.properties->NormalHeightConv.LegacySlopes);
     }
     // input image case study
     switch(imageProp.imageType){

@@ -69,6 +69,13 @@ mat3 sobel_kernel  = mat3(
 //
 // ----------------------------------------------------------------
 
+// 2D view only: mark pixels at exactly 1.0 (blue) and 0.0 (red).
+uniform bool gui_show_clipped;
+// Normal-to-height: largest slope (height change per pixel) taken from a normal.
+uniform float gui_max_slope;
+// Normal-to-height: use the normal's raw X and Y as in AwesomeBump 5.1.
+uniform bool gui_legacy_slopes;
+
 #ifndef mode_normal_filter_330
 
 #ifndef USE_OPENGL_330
@@ -1023,7 +1030,13 @@ vec4 ffilter(){
 // near-vertical normals (about 87 degrees) cannot blow up.
 vec2 slopeAt(vec2 uv){
     vec3 n = 2.0*texture(layerB, uv).xyz - 1.0;
-    return n.xy / max(abs(n.z), 0.05);
+    if(gui_legacy_slopes) return n.xy;   // original 5.1 behaviour, for comparison
+    vec2 s = n.xy / max(abs(n.z), 0.05);
+    // Cap the slope (keeping its direction): a few near-vertical normals,
+    // e.g. in UV padding, would otherwise dominate the whole height range.
+    float m = length(s);
+    if(m > gui_max_slope) s *= gui_max_slope / m;
+    return s;
 }
 
 #ifndef mode_normal_to_height_330
@@ -1360,6 +1373,7 @@ vec4 ffilter(){
 }
 
 
+
 // ----------------------------------------------------------------
 //
 // ----------------------------------------------------------------
@@ -1645,6 +1659,11 @@ void main() {
         }
     }else if(material_id == -1){//draw just last image
         FragColor = texture( layerA, v2QuadCoords.xy);
+        if(gui_show_clipped && quad_draw_mode == 1){ // 2D view: mark pixels at the limits
+            vec3 c = FragColor.rgb;
+            if(all(greaterThanEqual(c, vec3(1.0)))) FragColor = vec4(0.0, 0.3, 1.0, 1.0); // 1.0: blue
+            if(all(lessThanEqual   (c, vec3(0.0)))) FragColor = vec4(1.0, 0.0, 0.0, 1.0); // 0.0: red
+        }
     }else{// normal processing (materials disabled)
             #ifndef USE_OPENGL_330
             FragColor   = filterMode();

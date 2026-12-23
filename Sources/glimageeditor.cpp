@@ -38,6 +38,7 @@
 **
 ****************************************************************************/
 #include "glimageeditor.h"
+#include "autolevels.h"
 
 
 
@@ -363,6 +364,10 @@ void GLImage::paintGL()
         activeFBO->bindDefault();
         program->setUniformValue("quad_draw_mode", 1);
 
+        // blue/red marker for pixels at exactly 1.0 / 0.0
+        bool bShowClipped = activeImage && activeImage->properties->ColorLevels.ShowClipped;
+        GLCHK( program->setUniformValue("gui_show_clipped", GLint(bShowClipped ? 1 : 0)) );
+
         GLCHK( glViewport(0,0,width(),height()) );
         GLCHK( glActiveTexture(GL_TEXTURE0) );
         GLCHK( glBindTexture(GL_TEXTURE_2D, activeFBO->texture()) );
@@ -376,6 +381,7 @@ void GLImage::paintGL()
         GLCHK( program->setUniformValue("material_id", int(-1)) );
         GLCHK( glDrawElements(GL_TRIANGLES, 3*2, GL_UNSIGNED_INT, 0) );
         GLCHK( program->setUniformValue("quad_draw_mode", int(0)) );        
+        GLCHK( program->setUniformValue("gui_show_clipped", GLint(0)) );
         GLCHK(glBindVertexArray(0));
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -2035,6 +2041,8 @@ void GLImage::applyNormalToHeight(FBOImageProporties* image,QGLFramebufferObject
 
     GLCHK( program->setUniformValue("quad_scale", QVector2D(1.0,1.0)) );
     GLCHK( program->setUniformValue("quad_pos"  , QVector2D(0.0,0.0)) );
+    GLCHK( program->setUniformValue("gui_max_slope", float(image->properties->NormalHeightConv.MaxSlope)) );
+    GLCHK( program->setUniformValue("gui_legacy_slopes", GLint(image->properties->NormalHeightConv.LegacySlopes ? 1 : 0)) );
 
 
 
@@ -2428,6 +2436,37 @@ void GLImage::applyOcclusionFilter(GLuint height_tex,GLuint normal_tex,
 void GLImage::applyHeightProcessingFilter(QGLFramebufferObject* inputFBO,
                                            QGLFramebufferObject* outputFBO){
 
+    // Auto levels: fit Min./Max./Offset to this filter's input.
+    if(ColorLevelsProp.AutoLevel){
+        const int w = inputFBO->width(), h = inputFBO->height();
+        std::vector<float> red(size_t(w) * h);
+        GLCHK( glBindTexture(GL_TEXTURE_2D, inputFBO->texture()) );
+        GLCHK( glPixelStorei(GL_PACK_ALIGNMENT, 4) );
+        GLCHK( glGetTexImage(GL_TEXTURE_2D, 0, GL_RED, GL_FLOAT, red.data()) );
+        // statistics from at most about a million pixels
+        size_t step = std::max<size_t>(1, size_t(std::ceil(std::sqrt(double(red.size()) / 1.0e6))));
+        std::vector<float> samples;
+        samples.reserve(red.size() / (step * step) + w + h);
+        for(int y = 0; y < h; y += int(step))
+            for(int x = 0; x < w; x += int(step)) samples.push_back(red[size_t(y) * w + x]);
+        AutoLevelsResult r = computeAutoLevels(samples, ColorLevelsProp.AutoTopPercent,
+                                               ColorLevelsProp.AutoBottomPercent);
+        auto differs = [](float a, float b){ return std::fabs(a - b) > 1e-5f; };
+        QtnPropertySetColorLevelsProperty* levels = &ColorLevelsProp;
+        if(!levels->EnableNormalization ||
+           differs(levels->MinValue, r.minValue) ||
+           differs(levels->MaxValue, r.maxValue) ||
+           differs(levels->Offset,   r.offset)){
+            // Set them after this render: changing properties triggers a new render.
+            QTimer::singleShot(0, this, [levels, r](){
+                levels->EnableNormalization = true;
+                levels->MinValue = r.minValue;
+                levels->MaxValue = r.maxValue;
+                levels->Offset   = r.offset;
+            });
+        }
+    }
+
 #ifdef USE_OPENGL_330
     program = filter_programs["mode_height_processing_filter"];
     program->bind();
@@ -2453,6 +2492,7 @@ void GLImage::applyHeightProcessingFilter(QGLFramebufferObject* inputFBO,
     GLCHK( glDrawElements(GL_TRIANGLES, 3*2, GL_UNSIGNED_INT, 0) );
     GLCHK( glActiveTexture(GL_TEXTURE0) );
     GLCHK( outputFBO->bindDefault());
+
 }
 
 void GLImage::applyCombineNormalHeightFilter(QGLFramebufferObject* normalFBO,

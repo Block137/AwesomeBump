@@ -10,6 +10,8 @@
 #include <QImageReader>
 #include <QStandardPaths>
 #include <QSpinBox>
+#include <QDoubleSpinBox>
+#include <QCheckBox>
 #include <QSlider>
 #include <QLabel>
 
@@ -96,6 +98,8 @@ private:
     QSpinBox* setupIterationSpinBox(QSlider* slider, QLabel* valueLabel);
     QSpinBox *spinBoxItersHuge, *spinBoxItersVeryLarge, *spinBoxItersLarge,
              *spinBoxItersMedium, *spinBoxItersSmall, *spinBoxItersVerySmall;
+    QDoubleSpinBox* spinBoxMaxSlope; // largest slope used when converting normals to height
+    QCheckBox*      checkBoxLegacySlopes; // original 5.1 slopes, for comparison
 
 
     Ui::FormImageProp *ui;
